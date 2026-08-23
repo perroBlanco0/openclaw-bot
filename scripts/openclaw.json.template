@@ -1,0 +1,79 @@
+{
+  "gateway": {
+    "mode": "local",
+    "auth": {
+      "mode": "token"
+    }
+  },
+  "channels": {
+    "telegram": {
+      "enabled": true,
+      "tokenFile": "/app/.openclaw/telegram-bot-token",
+      "dmPolicy": "pairing"
+    }
+  },
+  "plugins": {
+    "entries": {
+      "groq": {
+        "enabled": true
+      }
+    },
+    "allow": ["groq"],
+    "bundledDiscovery": "allowlist"
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "groq/openai/gpt-oss-20b"
+      },
+      "models": {
+        "groq/openai/gpt-oss-20b": {}
+      },
+      "contextInjection": "never",
+      "skipBootstrap": true,
+      "skills": []
+    },
+    "list": [
+      {
+        "id": "main",
+        "default": true,
+        "contextInjection": "never",
+        "skills": [],
+        "tools": {
+          "profile": "minimal"
+        }
+      }
+    ]
+  },
+  "tools": {
+    "profile": "minimal"
+  },
+  "skills": {
+    "limits": {}
+  },
+  "models": {
+    "providers": {
+      "groq": {
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "openai/gpt-oss-20b",
+            "name": "GPT OSS 20B",
+            "reasoning": true,
+            "input": ["text"],
+            "contextWindow": 131072,
+            "maxTokens": 8192,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            }
+          }
+        ],
+        "apiKey": "${GROQ_API_KEY}"
+      }
+    }
+  }
+}

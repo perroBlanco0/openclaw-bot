@@ -1,0 +1,5 @@
+# Do not commit secrets
+.env
+*.env
+.DS_Store
+node_modules
