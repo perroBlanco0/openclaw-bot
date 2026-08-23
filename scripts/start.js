@@ -41,12 +41,18 @@ function writeConfig() {
   // Render-free RAM guard: force minimal profile and one agent
   const cfg = JSON.parse(config);
 
-  // Optional allowlist: overrides dmPolicy when TELEGRAM_ALLOWED_CHAT_ID is set
+  // Telegram DM access policy
   const allowedChatId = process.env.TELEGRAM_ALLOWED_CHAT_ID;
   if (allowedChatId) {
     cfg.channels.telegram.dmPolicy = 'allowlist';
     cfg.channels.telegram.allowFrom = [Number(allowedChatId) || allowedChatId];
+  } else if (cfg.channels.telegram.dmPolicy === 'open') {
+    // open requires an explicit wildcard allowFrom or DMs are dropped
+    cfg.channels.telegram.allowFrom = ['*'];
   }
+
+  // Model provider (Groq) does not need a plugin; remove the plugin config to avoid warnings
+  delete cfg.plugins;
 
   cfg.tools = { profile: 'minimal' };
   cfg.agents = {

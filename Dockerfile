@@ -7,9 +7,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Install OpenClaw and the Groq provider globally
+# Install OpenClaw globally
 RUN npm install -g openclaw@2026.7.1-2
-RUN openclaw plugins install @openclaw/groq-provider || true
 
 ENV HOME=/app
 ENV OPENCLAW_CONFIG_DIR=/app/.openclaw
