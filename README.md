@@ -6,7 +6,10 @@ Bot de Telegram `@ia_proactiva_bot` con OpenClaw + Groq, desplegado en Render.
 
 - `TELEGRAM_BOT_TOKEN` — token del bot de Telegram.
 - `GROQ_API_KEY` — API key de Groq.
+- `TELEGRAM_DM_POLICY` — `open` (responde a cualquiera), `pairing` (pide código) o `allowlist`. Por defecto `open`.
+- `TELEGRAM_ALLOWED_CHAT_ID` — si se define, fuerza `dmPolicy` a `allowlist` y solo permite este chat ID.
 - `PORT` — lo asigna Render automáticamente.
+- `OPENCLAW_PORT` — puerto interno del gateway; por defecto `18789`.
 
 ## Despliegue en Render
 
@@ -14,15 +17,11 @@ Bot de Telegram `@ia_proactiva_bot` con OpenClaw + Groq, desplegado en Render.
 2. Configurar las variables de entorno anteriores.
 3. Render free se duerme tras 15 min sin tráfico; usa un ping externo gratis (cron-job.org / UptimeRobot) a `/` para mantenerlo despierto.
 
-## Pairing del bot
+## Pairing / allowlist
 
-Cuando alguien escriba por DM al bot, se genera un código. Para aprobarlo:
-
-```bash
-openclaw pairing approve telegram <CODIGO>
-```
-
-En Render se puede ejecutar con `ssh` o con el panel de shell del servicio si lo soporta.
+- `pairing`: cuando alguien escriba por DM, el bot responde con un código que debe aprobarse manualmente (`openclaw pairing approve telegram <CODIGO>`).
+- `allowlist`: solo responde a los chat IDs listados en `TELEGRAM_ALLOWED_CHAT_ID`.
+- `open`: responde a quien le escriba (menos seguro, útil para pruebas).
 
 ## Notas
 

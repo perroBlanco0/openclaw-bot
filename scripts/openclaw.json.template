@@ -9,7 +9,7 @@
     "telegram": {
       "enabled": true,
       "tokenFile": "/app/.openclaw/telegram-bot-token",
-      "dmPolicy": "pairing"
+      "dmPolicy": "@@DM_POLICY@@"
     }
   },
   "plugins": {

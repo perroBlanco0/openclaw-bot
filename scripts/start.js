@@ -35,8 +35,19 @@ function writeConfig() {
   // Minimal env-style substitution for ${GROQ_API_KEY}
   let config = template.replace(/\$\{GROQ_API_KEY\}/g, groqKey);
 
+  const dmPolicy = process.env.TELEGRAM_DM_POLICY || 'open';
+  config = config.replace('@@DM_POLICY@@', dmPolicy);
+
   // Render-free RAM guard: force minimal profile and one agent
   const cfg = JSON.parse(config);
+
+  // Optional allowlist: overrides dmPolicy when TELEGRAM_ALLOWED_CHAT_ID is set
+  const allowedChatId = process.env.TELEGRAM_ALLOWED_CHAT_ID;
+  if (allowedChatId) {
+    cfg.channels.telegram.dmPolicy = 'allowlist';
+    cfg.channels.telegram.allowFrom = [Number(allowedChatId) || allowedChatId];
+  }
+
   cfg.tools = { profile: 'minimal' };
   cfg.agents = {
     defaults: {

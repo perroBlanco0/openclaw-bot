@@ -8,6 +8,8 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: TELEGRAM_DM_POLICY
+        value: open
       - key: OPENCLAW_PORT
         value: 18789
     healthCheckPath: /
