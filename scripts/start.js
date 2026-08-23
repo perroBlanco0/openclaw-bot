@@ -55,20 +55,24 @@ function writeConfig() {
   delete cfg.plugins;
 
   cfg.tools = { profile: 'minimal' };
+  const systemPrompt = process.env.BOT_SYSTEM_PROMPT || 'Eres un asistente útil. Responde de forma breve y clara. Si el usuario solo saluda, responde "OK, estoy listo. ¿En qué puedo ayudarte?".';
+
   cfg.agents = {
     defaults: {
       model: { primary: 'groq/openai/gpt-oss-20b' },
       models: { 'groq/openai/gpt-oss-20b': {} },
       contextInjection: 'never',
       skipBootstrap: true,
-      skills: []
+      skills: [],
+      systemPrompt
     },
     list: [{
       id: 'main',
       default: true,
       contextInjection: 'never',
       skills: [],
-      tools: { profile: 'minimal' }
+      tools: { profile: 'minimal' },
+      systemPrompt
     }]
   };
 
