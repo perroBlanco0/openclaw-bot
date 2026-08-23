@@ -56,8 +56,9 @@ function writeConfig() {
 
   cfg.tools = { profile: 'minimal' };
 
-  // System prompt for the Telegram channel
-  cfg.channels.telegram.systemPrompt = process.env.BOT_SYSTEM_PROMPT || 'Eres un asistente útil. Responde de forma breve y clara. Si el usuario solo saluda, responde "OK, estoy listo. ¿En qué puedo ayudarte?".';
+  // System prompt for all Telegram DMs (wildcard key under direct)
+  const systemPrompt = process.env.BOT_SYSTEM_PROMPT || 'Eres un asistente útil. Responde de forma breve y clara. Si el usuario solo saluda, responde "OK, estoy listo. ¿En qué puedo ayudarte?".';
+  cfg.channels.telegram.direct = { '*': { systemPrompt } };
 
   cfg.agents = {
     defaults: {
