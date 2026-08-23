@@ -56,6 +56,13 @@ function writeConfig() {
 
   cfg.tools = { profile: 'minimal' };
 
+  // Groq free tier counts max_tokens against the 8000 TPM cap, so keep it small
+  try {
+    if (cfg.models?.providers?.groq?.models?.[0]) {
+      cfg.models.providers.groq.models[0].maxTokens = 1200;
+    }
+  } catch (_) {}
+
   // System prompt for all Telegram DMs (wildcard key under direct)
   const systemPrompt = process.env.BOT_SYSTEM_PROMPT || 'Eres un asistente útil. Responde de forma breve y clara. Si el usuario solo saluda, responde "OK, estoy listo. ¿En qué puedo ayudarte?".';
   cfg.channels.telegram.direct = { '*': { systemPrompt } };
