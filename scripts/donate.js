@@ -80,6 +80,27 @@ async function sendFormSubmit(thankYouMessage, donor) {
   };
 }
 
+async function getEtherealAccount() {
+  if (process.env.ETHEREAL_USER && process.env.ETHEREAL_PASS) {
+    return {
+      user: process.env.ETHEREAL_USER,
+      pass: process.env.ETHEREAL_PASS,
+      smtp: { host: 'smtp.ethereal.email', port: 587, secure: false },
+    };
+  }
+
+  try {
+    const nodemailer = require('nodemailer');
+    return await Promise.race([
+      nodemailer.createTestAccount(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000)),
+    ]);
+  } catch (err) {
+    console.error('[donate] ethereal account error:', err.message);
+    return null;
+  }
+}
+
 async function sendEthereal(thankYouMessage, donor) {
   let nodemailer;
   try {
@@ -88,7 +109,11 @@ async function sendEthereal(thankYouMessage, donor) {
     return { sent: false, provider: 'ethereal', reason: 'nodemailer not installed' };
   }
 
-  const account = await nodemailer.createTestAccount();
+  const account = await getEtherealAccount();
+  if (!account) {
+    return { sent: false, provider: 'ethereal', reason: 'could not create or load test account' };
+  }
+
   const transporter = nodemailer.createTransport({
     host: account.smtp.host,
     port: account.smtp.port,
