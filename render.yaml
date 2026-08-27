@@ -12,4 +12,8 @@ services:
         value: open
       - key: OPENCLAW_PORT
         value: 18789
+      - key: FORMSUBMIT_ENDPOINT
+        sync: false
+      - key: FORMSUBMIT_REFERER
+        value: https://pulso-byron.atwebpages.com
     healthCheckPath: /

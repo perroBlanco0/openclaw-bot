@@ -1,0 +1,177 @@
+const http = require('http');
+const https = require('https');
+const { URL } = require('url');
+
+function generateThankYou({ donorName, amount, currency = 'USD', project = 'Pulso', donorMessage = '' }) {
+  const formattedAmount = Number(amount).toLocaleString('es-CL');
+  let msg = `Hola ${donorName},\n\n`;
+  msg += `Gracias por tu donación de ${formattedAmount} ${currency} a ${project}. `;
+  msg += 'Tu apoyo nos permite seguir construyendo la plataforma.\n\n';
+  if (donorMessage) {
+    msg += `Tu mensaje: "${donorMessage}"\n\n`;
+  }
+  msg += 'Con afecto,\nEquipo Pulso';
+  return msg;
+}
+
+function postJson(hostname, path, payload, headers) {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify(payload);
+    const options = {
+      method: 'POST',
+      hostname,
+      path,
+      port: 443,
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Content-Length': Buffer.byteLength(data),
+        ...headers,
+      },
+    };
+
+    const req = https.request(options, (res) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8');
+        resolve({ status: res.statusCode, body });
+      });
+    });
+
+    req.on('error', (err) => reject(err));
+    req.write(data);
+    req.end();
+  });
+}
+
+async function sendFormSubmit(thankYouMessage, donor) {
+  const endpoint = process.env.FORMSUBMIT_ENDPOINT;
+  const referer = process.env.FORMSUBMIT_REFERER || 'https://pulso-byron.atwebpages.com';
+
+  if (!endpoint) {
+    console.log('[donate] FORMSUBMIT_ENDPOINT not set; email not sent');
+    return { sent: false, provider: 'none', reason: 'FORMSUBMIT_ENDPOINT not configured' };
+  }
+
+  const payload = {
+    name: donor.name,
+    email: donor.email || 'no-reply@pulso.dev',
+    message: thankYouMessage,
+    _subject: `Nueva donación a Pulso - ${donor.name}`,
+    _captcha: 'false',
+  };
+
+  // FormSubmit endpoint can be either the token or the raw email
+  const path = `/ajax/${encodeURIComponent(endpoint)}`;
+  const { status, body } = await postJson('formsubmit.co', path, payload, { Referer: referer });
+
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch (_) {
+    parsed = { raw: body };
+  }
+
+  const ok = status >= 200 && status < 300 && parsed && parsed.success === 'true';
+  return {
+    sent: ok,
+    provider: 'formsubmit',
+    status,
+    response: parsed,
+  };
+}
+
+async function handleDonate(body) {
+  const { donorName, email, amount, currency, project, message: donorMessage } = body || {};
+
+  if (!donorName || amount === undefined || amount === null) {
+    throw new Error('donorName and amount are required');
+  }
+  if (Number.isNaN(Number(amount)) || Number(amount) <= 0) {
+    throw new Error('amount must be a positive number');
+  }
+
+  const thankYouMessage = generateThankYou({ donorName, amount, currency, project, donorMessage });
+  const emailResult = await sendFormSubmit(thankYouMessage, { name: donorName, email });
+
+  return {
+    success: true,
+    donorName,
+    amount: Number(amount),
+    currency: currency || 'USD',
+    thankYouMessage,
+    email: emailResult,
+  };
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      try {
+        const data = Buffer.concat(chunks).toString('utf8');
+        resolve(data ? JSON.parse(data) : {});
+      } catch (err) {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', (err) => reject(err));
+  });
+}
+
+function setCorsHeaders(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+}
+
+async function handleRequest(req, res) {
+  setCorsHeaders(res);
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+
+  if (url.pathname === '/health' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: 'ok', service: 'pulso-donation-function' }));
+    return;
+  }
+
+  if (url.pathname === '/donate' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const result = await handleDonate(body);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(result));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: err.message }));
+    }
+    return;
+  }
+
+  res.writeHead(404, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ error: 'not found' }));
+}
+
+function startServer(port) {
+  const server = http.createServer(handleRequest);
+  server.listen(port, '0.0.0.0', () => {
+    console.log('[donate] server listening on port', port);
+  });
+  return server;
+}
+
+if (require.main === module) {
+  const port = process.env.DONATE_PORT || process.env.PORT || 3000;
+  startServer(port);
+}
+
+module.exports = { handleDonate, startServer, generateThankYou };

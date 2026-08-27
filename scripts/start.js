@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { handleDonate } = require('./donate');
 
 const CONFIG_DIR = '/app/.openclaw';
 const TEMPLATE_PATH = '/app/.openclaw/openclaw.json.template';
@@ -116,15 +117,60 @@ function startGateway() {
   return child;
 }
 
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      try {
+        const data = Buffer.concat(chunks).toString('utf8');
+        resolve(data ? JSON.parse(data) : {});
+      } catch (err) {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', (err) => reject(err));
+  });
+}
+
 function startHealthServer() {
   const port = process.env.PORT || '10000';
-  const server = http.createServer((req, res) => {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', service: 'openclaw-telegram' }));
+  const server = http.createServer(async (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (req.url === '/' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ status: 'ok', service: 'openclaw-telegram' }));
+      return;
+    }
+
+    if (req.url === '/donate' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const result = await handleDonate(body);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: err.message }));
+      }
+      return;
+    }
+
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'not found' }));
   });
 
   server.listen(port, '0.0.0.0', () => {
-    console.log('Health/keepalive server listening on port', port);
+    console.log('Health/keepalive/donate server listening on port', port);
   });
 
   return server;

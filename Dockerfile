@@ -17,5 +17,6 @@ RUN mkdir -p /app/.openclaw
 
 COPY scripts/openclaw.json.template /app/.openclaw/openclaw.json.template
 COPY scripts/start.js /app/scripts/start.js
+COPY scripts/donate.js /app/scripts/donate.js
 
 CMD ["node", "/app/scripts/start.js"]
