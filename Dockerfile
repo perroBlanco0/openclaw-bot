@@ -7,8 +7,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Install OpenClaw globally
+# Install OpenClaw globally and nodemailer for the donation function
 RUN npm install -g openclaw@2026.7.1-2
+RUN npm install nodemailer
 
 ENV HOME=/app
 ENV OPENCLAW_CONFIG_DIR=/app/.openclaw

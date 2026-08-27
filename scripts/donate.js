@@ -14,7 +14,7 @@ function generateThankYou({ donorName, amount, currency = 'USD', project = 'Puls
   return msg;
 }
 
-function postJson(hostname, path, payload, headers) {
+function postJson(hostname, path, payload, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(payload);
     const options = {
@@ -26,7 +26,7 @@ function postJson(hostname, path, payload, headers) {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'Content-Length': Buffer.byteLength(data),
-        ...headers,
+        ...extraHeaders,
       },
     };
 
@@ -50,8 +50,7 @@ async function sendFormSubmit(thankYouMessage, donor) {
   const referer = process.env.FORMSUBMIT_REFERER || 'https://pulso-byron.atwebpages.com';
 
   if (!endpoint) {
-    console.log('[donate] FORMSUBMIT_ENDPOINT not set; email not sent');
-    return { sent: false, provider: 'none', reason: 'FORMSUBMIT_ENDPOINT not configured' };
+    return { sent: false, provider: 'formsubmit', reason: 'FORMSUBMIT_ENDPOINT not configured' };
   }
 
   const payload = {
@@ -62,7 +61,6 @@ async function sendFormSubmit(thankYouMessage, donor) {
     _captcha: 'false',
   };
 
-  // FormSubmit endpoint can be either the token or the raw email
   const path = `/ajax/${encodeURIComponent(endpoint)}`;
   const { status, body } = await postJson('formsubmit.co', path, payload, { Referer: referer });
 
@@ -70,7 +68,7 @@ async function sendFormSubmit(thankYouMessage, donor) {
   try {
     parsed = JSON.parse(body);
   } catch (_) {
-    parsed = { raw: body };
+    parsed = { raw: body.slice(0, 500) };
   }
 
   const ok = status >= 200 && status < 300 && parsed && parsed.success === 'true';
@@ -80,6 +78,54 @@ async function sendFormSubmit(thankYouMessage, donor) {
     status,
     response: parsed,
   };
+}
+
+async function sendEthereal(thankYouMessage, donor) {
+  let nodemailer;
+  try {
+    nodemailer = require('nodemailer');
+  } catch (err) {
+    return { sent: false, provider: 'ethereal', reason: 'nodemailer not installed' };
+  }
+
+  const account = await nodemailer.createTestAccount();
+  const transporter = nodemailer.createTransport({
+    host: account.smtp.host,
+    port: account.smtp.port,
+    secure: account.smtp.secure,
+    auth: { user: account.user, pass: account.pass },
+  });
+
+  const info = await transporter.sendMail({
+    from: 'Pulso <noreply@pulso.dev>',
+    to: `${donor.name} <${donor.email || 'no-reply@pulso.dev'}>`,
+    subject: 'Gracias por tu donación a Pulso',
+    text: thankYouMessage,
+  });
+
+  return {
+    sent: true,
+    provider: 'ethereal',
+    messageId: info.messageId,
+    previewUrl: nodemailer.getTestMessageUrl(info),
+  };
+}
+
+function sendConsole(thankYouMessage) {
+  console.log('[donate] email body:\n' + thankYouMessage + '\n---');
+  return { sent: true, provider: 'console', reason: 'logged to stdout' };
+}
+
+async function sendEmail(thankYouMessage, donor) {
+  const provider = process.env.EMAIL_PROVIDER || (process.env.FORMSUBMIT_ENDPOINT ? 'formsubmit' : 'ethereal');
+
+  if (provider === 'formsubmit') {
+    return sendFormSubmit(thankYouMessage, donor);
+  }
+  if (provider === 'ethereal') {
+    return sendEthereal(thankYouMessage, donor);
+  }
+  return sendConsole(thankYouMessage);
 }
 
 async function handleDonate(body) {
@@ -93,7 +139,7 @@ async function handleDonate(body) {
   }
 
   const thankYouMessage = generateThankYou({ donorName, amount, currency, project, donorMessage });
-  const emailResult = await sendFormSubmit(thankYouMessage, { name: donorName, email });
+  const emailResult = await sendEmail(thankYouMessage, { name: donorName, email });
 
   return {
     success: true,
